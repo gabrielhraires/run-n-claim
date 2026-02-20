@@ -127,10 +127,11 @@ class GameController extends ChangeNotifier {
     territories.add(newTerritory);
     currentPlayer.score += newTerritory.calculateScore().toInt();
     
-    // Reset path but keep recording? Or stop? usually stop to confirm.
-    // Let's stop to celebrate.
-    isRecording = false;
-    currentPath.clear();
+    // Instead of stopping the recording, start a new path from the current position
+    // This allows contiguous/adjacent territory drawing
+    final LatLng endPoint = currentPath.isNotEmpty ? currentPath.last : (lastKnownPosition ?? LatLng(0,0));
+    currentPath = [endPoint];
+    // isRecording remains true
     
     notifyListeners();
   }

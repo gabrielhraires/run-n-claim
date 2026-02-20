@@ -46,21 +46,24 @@ class _GameScreenState extends State<GameScreen> {
   // No manual stream subscription needed here anymore
 
 
-  bool _hasAutoCentered = false;
+  bool _isAutoCentering = true;
+  LatLng? _lastCenteredPosition;
 
   @override
   Widget build(BuildContext context) {
     final gameState = Provider.of<GameController>(context);
 
-    // Auto-center map on first valid location
-    if (!_hasAutoCentered && gameState.lastKnownPosition != null) {
+    // Auto-center map continuously if enabled
+    if (_isAutoCentering && gameState.lastKnownPosition != null && gameState.lastKnownPosition != _lastCenteredPosition) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_hasAutoCentered) { // Double check
+        if (_isAutoCentering) { // Double check
           try {
-            _mapController.move(gameState.lastKnownPosition!, 15.0);
-            setState(() {
-              _hasAutoCentered = true;
-            });
+            // Get current zoom safely or default to 16.0
+            double zoom = 16.0;
+            try { zoom = _mapController.camera.zoom; } catch (_) {}
+            
+            _mapController.move(gameState.lastKnownPosition!, zoom);
+            _lastCenteredPosition = gameState.lastKnownPosition;
           } catch (e) {
             // Map not ready
           }
@@ -80,6 +83,13 @@ class _GameScreenState extends State<GameScreen> {
                   interactionOptions: const InteractionOptions(
                     flags: InteractiveFlag.all,
                   ),
+                  onPositionChanged: (camera, hasGesture) {
+                    if (hasGesture && _isAutoCentering) {
+                      setState(() {
+                        _isAutoCentering = false;
+                      });
+                    }
+                  },
                 ),
                 children: [
                   TileLayer(
@@ -221,8 +231,16 @@ class _GameScreenState extends State<GameScreen> {
                 // Center Location
                 FloatingActionButton(
                   heroTag: "centerLoc",
+                  elevation: 1,
+                  backgroundColor: _isAutoCentering ? Colors.blueAccent : Colors.grey[200],
+                  foregroundColor: _isAutoCentering ? Colors.white : Colors.black87,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   onPressed: () {
                     if (gameState.lastKnownPosition != null) {
+                       setState(() {
+                         _isAutoCentering = true;
+                         _lastCenteredPosition = gameState.lastKnownPosition;
+                       });
                        _mapController.move(gameState.lastKnownPosition!, 16.0);
                     } else {
                        ScaffoldMessenger.of(context).showSnackBar(
@@ -236,6 +254,10 @@ class _GameScreenState extends State<GameScreen> {
                 // Main Action Button
                 FloatingActionButton.extended(
                   heroTag: "recordBtn",
+                  elevation: 1,
+                  backgroundColor: gameState.isRecording ? Colors.grey[300] : Colors.grey[100],
+                  foregroundColor: Colors.black87,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   onPressed: () {
                     if (gameState.isRecording) {
                       gameState.stopRecording();
@@ -243,9 +265,11 @@ class _GameScreenState extends State<GameScreen> {
                       gameState.startRecording();
                     }
                   },
-                  backgroundColor: gameState.isRecording ? Colors.red : Colors.green,
                   icon: Icon(gameState.isRecording ? Icons.stop : Icons.play_arrow),
-                  label: Text(gameState.isRecording ? AppLocalizations.of(context).translate('stop') : AppLocalizations.of(context).translate('startRun')),
+                  label: Text(
+                    gameState.isRecording ? AppLocalizations.of(context).translate('stop') : AppLocalizations.of(context).translate('startRun'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),
@@ -255,8 +279,11 @@ class _GameScreenState extends State<GameScreen> {
             left: 20,
             child: FloatingActionButton(
               heroTag: "colorPicker",
+              elevation: 1,
+              backgroundColor: Colors.grey[200],
+              foregroundColor: gameState.currentPlayer.color,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               onPressed: () => _pickColor(context),
-              backgroundColor: gameState.currentPlayer.color,
               child: const Icon(Icons.color_lens),
             ),
           ),
