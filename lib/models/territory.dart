@@ -24,14 +24,18 @@ class Territory {
   LatLng getCenter() {
     if (points.isEmpty) return const LatLng(0, 0);
 
-    double sumLat = 0;
-    double sumLng = 0;
+    double minLat = points.first.latitude;
+    double maxLat = points.first.latitude;
+    double minLng = points.first.longitude;
+    double maxLng = points.first.longitude;
 
     for (var point in points) {
-      sumLat += point.latitude;
-      sumLng += point.longitude;
+      if (point.latitude < minLat) minLat = point.latitude;
+      if (point.latitude > maxLat) maxLat = point.latitude;
+      if (point.longitude < minLng) minLng = point.longitude;
+      if (point.longitude > maxLng) maxLng = point.longitude;
     }
 
-    return LatLng(sumLat / points.length, sumLng / points.length);
+    return LatLng((minLat + maxLat) / 2, (minLng + maxLng) / 2);
   }
 }

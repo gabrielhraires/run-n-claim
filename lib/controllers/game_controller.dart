@@ -16,6 +16,7 @@ class GameController extends ChangeNotifier {
 
   List<Territory> territories = [];
   List<LatLng> currentPath = [];
+  List<LatLng> fullPath = [];
   bool isRecording = false;
   LatLng? lastKnownPosition;
   
@@ -55,6 +56,7 @@ class GameController extends ChangeNotifier {
   void startRecording() async {
     isRecording = true;
     currentPath.clear();
+    fullPath.clear();
     
     final service = FlutterBackgroundService();
     var isRunning = await service.isRunning();
@@ -68,6 +70,7 @@ class GameController extends ChangeNotifier {
   void stopRecording() {
     isRecording = false;
     currentPath.clear();
+    fullPath.clear();
     
     // Optional: Stop service to save battery if not needed for anything else
     // FlutterBackgroundService().invoke("stopService"); 
@@ -83,14 +86,15 @@ class GameController extends ChangeNotifier {
     if (!isRecording) return;
     
     // Add point if moved enough to avoid jitter
-    if (currentPath.isNotEmpty) {
+    if (fullPath.isNotEmpty) {
       final Distance distance = const Distance();
-      if (distance.as(LengthUnit.Meter, currentPath.last, newPoint) < 5) {
+      if (distance.as(LengthUnit.Meter, fullPath.last, newPoint) < 5) {
         return; 
       }
     }
     
     currentPath.add(newPoint);
+    fullPath.add(newPoint);
     
     // Check for closure
     _checkClosure(newPoint);
@@ -99,22 +103,27 @@ class GameController extends ChangeNotifier {
   void _checkClosure(LatLng currentPoint) {
     if (currentPath.length < minPointsForClosure) return;
 
-    final startPoint = currentPath.first;
     final Distance distance = const Distance();
     
-    // Check if we are back at start
-    if (distance.as(LengthUnit.Meter, currentPoint, startPoint) < closureThresholdMeters) {
-      // Loop closed!
-      _createTerritory();
+    // Check against all previous points looking for an intersection,
+    // as long as the loop has a minimum size (minPointsForClosure).
+    for (int i = 0; i <= currentPath.length - minPointsForClosure; i++) {
+      if (distance.as(LengthUnit.Meter, currentPoint, currentPath[i]) < closureThresholdMeters) {
+        // Loop closed!
+        _createTerritory(i);
+        break; // Found closure
+      }
     }
   }
 
-  void _createTerritory() {
-    // Create polygon from current path
+  void _createTerritory(int startIndex) {
+    // Create polygon from the loop part of the current path
+    final loopPath = currentPath.sublist(startIndex);
+
     final newTerritory = Territory(
       id: const Uuid().v4(),
       ownerId: currentPlayer.id,
-      points: List.from(currentPath), // Copy list
+      points: List.from(loopPath), // Copy list
       color: currentPlayer.color.withOpacity(0.4),
       label: currentPlayer.name,
     );
@@ -127,11 +136,10 @@ class GameController extends ChangeNotifier {
     territories.add(newTerritory);
     currentPlayer.score += newTerritory.calculateScore().toInt();
     
-    // Instead of stopping the recording, start a new path from the current position
-    // This allows contiguous/adjacent territory drawing
+    // Reset the "lasso" string to prevent massive cascading zones from old points.
+    // fullPath retains the line history on the map.
     final LatLng endPoint = currentPath.isNotEmpty ? currentPath.last : (lastKnownPosition ?? LatLng(0,0));
     currentPath = [endPoint];
-    // isRecording remains true
     
     notifyListeners();
   }

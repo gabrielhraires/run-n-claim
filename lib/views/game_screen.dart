@@ -117,27 +117,24 @@ class _GameScreenState extends State<GameScreen> {
                         width: 30,
                         height: 30,
                         alignment: Alignment.center,
-                        child: Transform.translate(
-                          offset: const Offset(-10, -15),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white,
-                                width: 1.5,
-                              ),
-                              image: const DecorationImage(
-                                image: AssetImage('assets/images/profile.jpg'),
-                                fit: BoxFit.cover,
-                              ),
-                              boxShadow: const [
-                                 BoxShadow(
-                                   color: Colors.black45,
-                                   blurRadius: 2,
-                                   offset: Offset(0, 1),
-                                 ),
-                              ],
+                        child: Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white,
+                              width: 1.5,
                             ),
+                            image: const DecorationImage(
+                              image: AssetImage('assets/images/profile.jpg'),
+                              fit: BoxFit.cover,
+                            ),
+                            boxShadow: const [
+                               BoxShadow(
+                                 color: Colors.black45,
+                                 blurRadius: 2,
+                                 offset: Offset(0, 1),
+                               ),
+                            ],
                           ),
                         ),
                       );
@@ -147,7 +144,7 @@ class _GameScreenState extends State<GameScreen> {
                   PolylineLayer(
                     polylines: [
                       Polyline(
-                        points: gameState.currentPath,
+                        points: gameState.fullPath,
                         strokeWidth: 4.0,
                         color: gameState.currentPlayer.color,
                       ),
